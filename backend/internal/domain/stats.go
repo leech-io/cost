@@ -135,6 +135,7 @@ type BudgetView struct {
 	Total          *int64 `json:"total_cent"`           // nil 未设置总预算
 	Remaining      *int64 `json:"remaining_cent"`       // 总预算减支出，超支为负
 	RemainingDaily *int64 `json:"remaining_daily_cent"` // 剩余÷本月剩余天数；期间已过或剩余<=0 时为 nil
+	DailyBudget    *int64 `json:"daily_budget_cent"`    // 总预算÷当月总天数；未设置总预算时为 nil
 }
 
 type Stats struct {
@@ -265,6 +266,10 @@ func StatsFrom(r Range, entries []Entry, budgetTotal *int64, now time.Time) Stat
 		if budgetTotal != nil {
 			remaining := *budgetTotal - s.Expense
 			view.Remaining = &remaining
+			if monthDays := int64(r.End.Sub(r.Start).Hours() / 24); monthDays > 0 {
+				dailyBudget := *budgetTotal / monthDays
+				view.DailyBudget = &dailyBudget
+			}
 			if !today.Before(r.Start) && today.Before(r.End) {
 				left := remainingDaysOfMonth(today, r.End)
 				if left > 0 && remaining > 0 {

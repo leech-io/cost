@@ -43,12 +43,20 @@
 			</view>
 		</view>
 		<view wx:if="{{!guest}}" class="budget-card" bindtap="openBudget">
-			<view class="budget-top">
-				<text class="budget-label">剩余月预算</text>
-				<text wx:if="{{overspent}}" class="over-badge">超支</text>
+			<view class="budget-head">
+				<view class="budget-main">
+					<view class="budget-top">
+						<text class="budget-label">剩余月预算</text>
+						<text wx:if="{{overspent}}" class="over-badge">超支</text>
+					</view>
+					<view wx:if="{{budgetSet}}" class="budget-value {{overspent ? 'over' : ''}}">{{overspent ? '-' : ''}}¥{{budget.remaining}}</view>
+					<view wx:else class="budget-value budget-none">未设置</view>
+				</view>
+				<view wx:if="{{budgetSet && budget.dailyBudgetShown}}" class="budget-daily-plan">
+					<text class="budget-plan-label">日均预算</text>
+					<text class="budget-plan-value">¥{{budget.dailyBudget}}/天</text>
+				</view>
 			</view>
-			<view wx:if="{{budgetSet}}" class="budget-value {{overspent ? 'over' : ''}}">{{overspent ? '-' : ''}}¥{{budget.remaining}}</view>
-			<view wx:else class="budget-value budget-none">未设置</view>
 			<view wx:if="{{budgetSet}}" class="budget-bar"><view class="budget-bar-in {{budget.barClass}}" style="width:{{budget.ratio}}%"></view></view>
 			<view wx:if="{{budgetSet}}" class="budget-meta">总预算 ¥{{budget.total}}<text wx:if="{{budget.dailyShown}}"> · 剩余日均 ¥{{budget.daily}}/天（本月剩 {{budget.remainingDays}} 天）</text></view>
 			<view wx:else class="budget-meta">点击设置预算</view>

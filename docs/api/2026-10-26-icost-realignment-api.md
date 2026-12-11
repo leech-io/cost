@@ -24,7 +24,7 @@
 | summary | `income_cent`、`expense_cent`、`balance_cent`、`daily_avg_expense_cent` |
 | series | 时间序列点 `{key,expense_cent,income_cent}`；天 `YYYY-MM-DD`、月 `YYYY-MM`、年 `YYYY` |
 | categories | 支出分类汇总 `{category_id,amount_cent,count}`，按金额降序 |
-| budget | 仅月档返回：`total_cent`（nil 未设置）、`remaining_cent`（超支为负）、`remaining_daily_cent`（剩余÷本月剩余天数；期间已过或剩余≤0 为 nil） |
+| budget | 仅月档返回：`total_cent`（nil 未设置）、`remaining_cent`（超支为负）、`remaining_daily_cent`（剩余÷本月剩余天数；期间已过或剩余≤0 为 nil）、`daily_budget_cent`（2026-12-11 新增：总预算÷当月总天数，向下取整到分；未设置总预算时为 nil） |
 
 - 日期边界按 Asia/Shanghai；周与年锚点切期不越界，不产生「2025-W53」这类伪周。
 - 转账不计入任何统计。参数非法返回 400 `invalid_range`。
