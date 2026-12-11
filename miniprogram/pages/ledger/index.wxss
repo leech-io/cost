@@ -18,10 +18,15 @@
 .month-title{font-size:34rpx;font-weight:750;color:#1A1D21;padding:0 6rpx}
 .side-btn{background:#fff;color:#3B82F6;font-size:24rpx;border-radius:999rpx;padding:10rpx 24rpx}
 .budget-card{background:#fff;border-radius:24rpx;padding:28rpx 32rpx;margin-bottom:24rpx}
+.budget-head{display:flex;align-items:flex-start;justify-content:space-between;gap:20rpx}
+.budget-main{flex:1;min-width:0}
 .budget-top{display:flex;align-items:center;gap:12rpx;margin-bottom:10rpx}
 .budget-label{font-size:24rpx;color:#8B9199}
 .over-badge{background:#E5484D;color:#fff;font-size:20rpx;padding:4rpx 16rpx;border-radius:999rpx}
-.budget-value{font-size:56rpx;font-weight:750;color:#1A1D21}
+.budget-value{font-size:56rpx;font-weight:750;color:#1A1D21;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.budget-daily-plan{flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;text-align:right}
+.budget-plan-label{font-size:24rpx;color:#8B9199;line-height:1.4}
+.budget-plan-value{font-size:30rpx;font-weight:600;color:#4E5560;margin-top:16rpx;white-space:nowrap}
 .budget-meta{font-size:23rpx;color:#8B9199;margin-top:10rpx}
 .day-head{display:flex;justify-content:space-between;align-items:center;margin:28rpx 6rpx 14rpx;color:#8B9199;font-size:24rpx}
 .day-head-right{display:flex;align-items:center;gap:12rpx}

@@ -14,6 +14,10 @@ function isLoggedIn() {
 	return true;
 }
 
+function emptyBudget() {
+	return {remaining: '', total: '', daily: '', dailyBudget: '', dailyBudgetShown: false, ratio: 0, barClass: '', dailyShown: false, remainingDays: 0};
+}
+
 Page({
 	data: {
 		ledgerName: '我的账本', ledgerIcon: '📒', avatarSrc: '',
@@ -23,7 +27,7 @@ Page({
 		monthLabel: '',
 		summary: {expense: '0.00', income: '0.00', balance: '0.00'},
 		budgetSet: false, overspent: false,
-		budget: {remaining: '', total: '', daily: '', ratio: 0, barClass: '', dailyShown: false, remainingDays: 0},
+		budget: emptyBudget(),
 		groups: [], entries: [], categories: [],
 		loading: true, loadingMore: false, error: '', total: 0, page: 0, hasMore: false,
 		collapsed: {}, accounts: [],
@@ -90,14 +94,17 @@ Page({
 			const balanceCent = (s.balance_cent === null || s.balance_cent === undefined) ? 0 : s.balance_cent;
 			const rd = b.remaining_daily_cent;
 			const dailyShown = budgetSet && rd !== null && rd !== undefined;
+			const [y, m] = (stats.start || this.data.month).slice(0, 7).split('-').map(Number);
+			const dim = new Date(Date.UTC(y, m, 0)).getUTCDate();
 			let remainingDays = 0;
 			if (dailyShown) {
-				const [y, m] = this.data.month.split('-').map(Number);
-				const dim = new Date(y, m, 0).getDate();
 				const now = new Date(Date.now() + 8 * 3600000);
 				const todayDay = now.getUTCFullYear() === y && now.getUTCMonth() + 1 === m ? now.getUTCDate() : 1;
 				remainingDays = dim - todayDay + 1;
 			}
+			const db = b.daily_budget_cent;
+			const dailyBudgetCent = !budgetSet ? null : (db !== null && db !== undefined ? db : (dim > 0 ? Math.trunc(total / dim) : null));
+			const dailyBudgetShown = dailyBudgetCent !== null && dailyBudgetCent !== undefined;
 			const ledgerName = (ledger && ledger.name) || this.data.ledgerName;
 			const ledgerIcon = (ledger && ledger.icon) || this.data.ledgerIcon;
 			this.setData({
@@ -121,6 +128,8 @@ Page({
 					remaining: displayMoney(Math.abs(remaining)),
 					total: displayMoney(total),
 					daily: displayMoney(rd === null || rd === undefined ? 0 : rd),
+					dailyBudget: dailyBudgetShown ? displayMoney(dailyBudgetCent) : '',
+					dailyBudgetShown,
 					ratio: Math.min(100, Math.max(0, pct)),
 					barClass: pct >= 100 ? 'over' : pct >= 80 ? 'warn' : '',
 					dailyShown,
@@ -157,7 +166,7 @@ Page({
 				balance: displayMoney(Math.abs(income - expense)),
 				balanceNegative: income - expense < 0,
 			},
-			budgetSet: false, overspent: false,
+			budgetSet: false, overspent: false, budget: emptyBudget(),
 			avatarSrc: '', ledgerName: '我的账本', ledgerIcon: '📒',
 			error: '', loading: false,
 		});

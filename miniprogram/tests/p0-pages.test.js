@@ -7,7 +7,7 @@ const categories = [{id: 1, name: '餐饮', kind: 'expense', icon: '🍚', sort_
 const accounts = [{id: 1, name: '现金', type: 'cash', opening_balance_cent: 0, balance_cent: 100, disabled: false}, {id: 2, name: '旧账户', type: 'bank', opening_balance_cent: -100, balance_cent: -100, disabled: true}, {id: 3, name: '微信', type: 'wechat', opening_balance_cent: 0, balance_cent: 0, disabled: false}];
 const entry = {id: 1, category_id: 2, account_id: 2, kind: 'expense', amount_cent: 1234, note: '旧账', created_by: 1, occurred_at: '2026-10-23T02:00:00Z'};
 const response = {items: [entry], total: 51, page: 1, page_size: 50, summary: {income_cent: 20000, expense_cent: 1234, balance_cent: 18766}};
-const statsResponse = {range: 'month', label: '2026年10月', start: '2026-10-01', end: '2026-10-31', prev_ref: '2026-09-01', next_ref: '2026-11-01', summary: {income_cent: 20000, expense_cent: 1234, balance_cent: 18766, daily_avg_expense_cent: 45}, budget: {total_cent: 30000, remaining_cent: 28766, remaining_daily_cent: 1000}, series: [], categories: []};
+const statsResponse = {range: 'month', label: '2026年10月', start: '2026-10-01', end: '2026-10-31', prev_ref: '2026-09-01', next_ref: '2026-11-01', summary: {income_cent: 20000, expense_cent: 1234, balance_cent: 18766, daily_avg_expense_cent: 45}, budget: {total_cent: 30000, remaining_cent: 28766, remaining_daily_cent: 1000, daily_budget_cent: 967}, series: [], categories: []};
 function load(name, handler, role = 'admin', overrides = {}, wxOverrides = {}) {
 	const file = path.resolve(__dirname, '../pages', name, 'index.js');
 	assert.ok(fs.existsSync(file), name + ' page must exist');
@@ -37,6 +37,7 @@ test('ledger loads month groups and renders the documented budget card', async (
 	assert.equal(page.data.budgetSet, true); assert.equal(page.data.overspent, false);
  assert.equal(page.data.summary.expense,'12.34');assert.equal(page.data.summary.income,'200.00');assert.equal(page.data.summary.balance,'187.66');
 	assert.equal(page.data.budget.remaining, '287.66'); assert.equal(page.data.budget.total, '300.00'); assert.equal(page.data.budget.daily, '10.00');
+	assert.equal(page.data.budget.dailyBudget, '9.67'); assert.equal(page.data.budget.dailyBudgetShown, true);
 	assert.equal(page.data.budget.ratio, 4); assert.equal(page.data.budget.barClass, ''); assert.equal(page.data.budget.dailyShown, true);
 	assert.ok(page.data.budget.remainingDays >= 1 && page.data.budget.remainingDays <= 31);
 	assert.equal(page.data.monthLabel, '2026年10月'); assert.equal(page.data.prevRef, '2026-09-01'); assert.equal(page.data.nextRef, '2026-11-01');
@@ -357,4 +358,84 @@ test('saving an emoji category omits icon_key for legacy backend compatibility',
  const {page,requests}=load('categories');await page.load();page.open();
  page.setData({name:'旅行',order:'10'});page.pickIcon({currentTarget:{dataset:{icon:'✈️'}}});await page.save();
  const sent=requests.find(r=>r[0]==='/api/v1/categories'&&r[1]==='POST');assert.ok(sent);assert.equal('icon_key' in sent[2],false);assert.equal(sent[2].icon,'✈️');
+});
+
+test('ledger renders planned daily budget across normal, overspent, unset, and legacy fallback responses', async () => {
+ const decStats = {
+  ...statsResponse,
+  label: '2026年12月',
+  start: '2026-12-01',
+  end: '2026-12-31',
+  budget: {total_cent: 250000, remaining_cent: 151801, remaining_daily_cent: 7228, daily_budget_cent: 8064},
+ };
+ const normal = load('ledger', url => url.startsWith('/api/v1/stats?') ? decStats : undefined);
+ normal.page.setData({month: '2026-12', ref: '2026-12-01'});
+ await normal.page.load(); await flush();
+ assert.equal(normal.page.data.budget.dailyBudgetShown, true);
+ assert.equal(normal.page.data.budget.dailyBudget, '80.64');
+ assert.equal(normal.page.data.budget.daily, '72.28');
+
+ const overspent = load('ledger', url => url.startsWith('/api/v1/stats?') ? {
+  ...decStats,
+  budget: {total_cent: 250000, remaining_cent: -5000, remaining_daily_cent: null, daily_budget_cent: 8064},
+ } : undefined);
+ overspent.page.setData({month: '2026-12', ref: '2026-12-01'});
+ await overspent.page.load(); await flush();
+ assert.equal(overspent.page.data.overspent, true);
+ assert.equal(overspent.page.data.budget.dailyShown, false);
+ assert.equal(overspent.page.data.budget.dailyBudgetShown, true);
+ assert.equal(overspent.page.data.budget.dailyBudget, '80.64');
+
+ const unset = load('ledger', url => url.startsWith('/api/v1/stats?') ? {
+  ...decStats,
+  budget: {total_cent: null, remaining_cent: null, remaining_daily_cent: null, daily_budget_cent: null},
+ } : undefined);
+ await unset.page.load(); await flush();
+ assert.equal(unset.page.data.budgetSet, false);
+ assert.equal(unset.page.data.budget.dailyBudgetShown, false);
+ assert.equal(unset.page.data.budget.dailyBudget, '');
+
+ const legacyDec = load('ledger', url => url.startsWith('/api/v1/stats?') ? {
+  ...decStats,
+  budget: {total_cent: 250000, remaining_cent: 151801, remaining_daily_cent: 7228},
+ } : undefined);
+ legacyDec.page.setData({month: '2026-12', ref: '2026-12-01'});
+ await legacyDec.page.load(); await flush();
+ assert.equal(legacyDec.page.data.budget.dailyBudgetShown, true);
+ assert.equal(legacyDec.page.data.budget.dailyBudget, '80.64');
+
+ const legacyLeapFeb = load('ledger', url => url.startsWith('/api/v1/stats?') ? {
+  ...decStats,
+  label: '2028年2月',
+  start: '2028-02-01',
+  end: '2028-02-29',
+  budget: {total_cent: 250000, remaining_cent: 200000, remaining_daily_cent: null},
+ } : undefined);
+ legacyLeapFeb.page.setData({month: '2028-02', ref: '2028-02-01'});
+ await legacyLeapFeb.page.load(); await flush();
+ assert.equal(legacyLeapFeb.page.data.budget.dailyBudgetShown, true);
+ assert.equal(legacyLeapFeb.page.data.budget.dailyBudget, '86.20');
+
+ const zeroBudget = load('ledger', url => url.startsWith('/api/v1/stats?') ? {
+  ...decStats,
+  budget: {total_cent: 0, remaining_cent: 0, remaining_daily_cent: null},
+ } : undefined);
+ zeroBudget.page.setData({month: '2026-12', ref: '2026-12-01'});
+ await zeroBudget.page.load(); await flush();
+ assert.equal(zeroBudget.page.data.budgetSet, true);
+ assert.equal(zeroBudget.page.data.budget.dailyBudgetShown, true);
+ assert.equal(zeroBudget.page.data.budget.dailyBudget, '0.00');
+
+ // Logged-in -> guest transition must clear stale budget & dailyBudgetShown
+ normal.page.loadGuest();
+ assert.equal(normal.page.data.guest, true);
+ assert.equal(normal.page.data.budgetSet, false);
+ assert.equal(normal.page.data.budget.dailyBudgetShown, false);
+ assert.equal(normal.page.data.budget.dailyBudget, '');
+
+ const wxml = fs.readFileSync(path.resolve(__dirname, '../pages/ledger/index.wxml'), 'utf8');
+ assert.match(wxml, /class="budget-main"[\s\S]*over-badge[\s\S]*class="budget-daily-plan"/);
+ assert.match(wxml, /wx:if="\{\{budgetSet && budget\.dailyBudgetShown\}\}"/);
+ assert.match(wxml, /日均预算/);
+ assert.match(wxml, /budget\.dailyBudget/);
 });
