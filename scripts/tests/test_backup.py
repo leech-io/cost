@@ -3,6 +3,7 @@ import gzip
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import time
@@ -186,9 +187,15 @@ class BackupTests(unittest.TestCase):
         self.assertFalse(self.log.exists())
 
     def path_without_mysqlcheck(self):
-        dirs = [d for d in self.env['PATH'].split(os.pathsep)
-                if d and not (Path(d) / 'mysqlcheck').exists()]
-        return os.pathsep.join(dirs)
+        minimal = self.root / 'minimal-bin'
+        minimal.mkdir(exist_ok=True)
+        for tool in ('bash', 'awk', 'gzip', 'cp', 'mkdir', 'mktemp', 'rm', 'mv', 'dirname',
+                     'date', 'grep', 'id', 'chmod', 'chown', 'kill', 'sleep', 'env', 'python3', 'find', 'cat'):
+            target = shutil.which(tool)
+            link = minimal / tool
+            if target and not link.exists():
+                link.symlink_to(target)
+        return os.pathsep.join([str(self.bin), str(minimal)])
 
     def test_restore_falls_back_to_sql_check_table_when_mysqlcheck_is_missing(self):
         self.seed('cost-example.sql.gz')
