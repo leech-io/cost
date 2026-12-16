@@ -45,6 +45,13 @@ with tarfile.open(archive, 'r:gz') as tf:
         dest.parent.mkdir(parents=True, exist_ok=True)
         with tf.extractfile(m) as src, dest.open('xb') as out:
             shutil.copyfileobj(src, out)
+    # Backup workers run as root with cap_drop: [ALL], so bind-mounted scripts
+    # must be world-readable despite the script's umask 077.
+    backup_dir = base / 'deploy/backup'
+    if backup_dir.is_dir():
+        backup_dir.chmod(0o755)
+        for script in backup_dir.glob('*.sh'):
+            script.chmod(0o644)
 PY
 
 DOCKER=(docker)

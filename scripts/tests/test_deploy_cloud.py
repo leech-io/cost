@@ -64,9 +64,10 @@ class DeploymentTests(unittest.TestCase):
             p.chmod(0o755)
         self.archive()
 
-    def archive(self, member='backend/go.mod'):
+    def archive(self, *members):
+        names = list(members) + ['backend/go.mod', 'deploy/compose.cloud.yaml']
         with tarfile.open(self.root / f'incoming/{RELEASE}.tar.gz', 'w:gz') as tf:
-            for name in dict.fromkeys([member, 'backend/go.mod', 'deploy/compose.cloud.yaml']):
+            for name in dict.fromkeys(names):
                 data = b'fixture\n'
                 info = tarfile.TarInfo(name)
                 info.size = len(data)
@@ -102,6 +103,7 @@ class DeploymentTests(unittest.TestCase):
         self.assertTrue(list((self.root / 'backups').glob('*.sql')))
 
     def test_success_restarts_backup_services_after_migration(self):
+        self.archive('deploy/backup/backup.sh', 'deploy/backup/common.sh', 'deploy/backup/verify.sh')
         result = self.run_deploy()
         self.assertEqual(result.returncode, 0, result.stderr)
         calls = self.calls()
@@ -109,6 +111,10 @@ class DeploymentTests(unittest.TestCase):
         starts = [i for i, c in enumerate(calls) if 'up' in c and 'backup' in c and 'backup-verify' in c]
         self.assertEqual(len(starts), 1, 'deployment must apply the released backup workers')
         self.assertLess(migration, starts[0])
+        backup_dir = self.root / 'releases' / RELEASE / 'deploy/backup'
+        self.assertEqual(backup_dir.stat().st_mode & 0o777, 0o755)
+        for name in ('backup.sh', 'common.sh', 'verify.sh'):
+            self.assertEqual((backup_dir / name).stat().st_mode & 0o777, 0o644)
 
     def test_build_failure_keeps_old_api_running(self):
         self.assertNotEqual(self.run_deploy('build').returncode, 0)

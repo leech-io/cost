@@ -58,7 +58,20 @@ done
 test "$ready" == 1
 mysql "${client[@]}" -e 'CREATE DATABASE cost CHARACTER SET utf8mb4' > /dev/null 2>&1
 gzip -dc "$scratch/source.sql.gz" | mysql "${client[@]}" cost > /dev/null 2> "$scratch/restore.log"
-mysqlcheck "${client[@]}" --check cost > "$scratch/check.log" 2>&1
+if command -v mysqlcheck >/dev/null 2>&1; then
+  mysqlcheck "${client[@]}" --check cost > "$scratch/check.log" 2>&1
+else
+  # Newer mysql:8.4 images omit mysqlcheck; verify every restored base table via SQL.
+  tables=$(mysql "${client[@]}" --batch --skip-column-names cost -e \
+    "SELECT table_name FROM information_schema.tables WHERE table_schema='cost' AND table_type='BASE TABLE' ORDER BY table_name" 2> "$scratch/check.log")
+  test -n "$tables"
+  while IFS= read -r tbl; do
+    [[ -n "$tbl" ]] || continue
+    out=$(mysql "${client[@]}" --batch --skip-column-names cost -e "CHECK TABLE \`$tbl\`" 2>> "$scratch/check.log")
+    printf '%s\n' "$out" >> "$scratch/check.log"
+    printf '%s\n' "$out" | awk -F'\t' '$3=="status" && $4=="OK" {ok=1} END {exit ok ? 0 : 1}'
+  done <<< "$tables"
+fi
 # Query every core table explicitly: an empty/truncated but syntactically valid
 # dump must not be reported as restored successfully. Keep totals private.
 mkdir -p "$status_dir"

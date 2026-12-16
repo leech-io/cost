@@ -31,6 +31,14 @@ elif name == 'mysqld':
 elif name in ('mysql', 'mysqlcheck', 'mysqladmin'):
     if '--no-defaults' not in a or '--protocol=socket' not in a: sys.exit(9)
     if not any(x.startswith('--socket=') and '/cost-restore.' in x for x in a): sys.exit(9)
+    if name == 'mysql' and any('information_schema.tables' in x for x in a):
+        print('t_entries\nt_schema_migrations')
+    if name == 'mysql' and any('CHECK TABLE' in x for x in a):
+        tbl = 'cost.t_entries'
+        if os.environ.get('CHECK_TABLE_FAIL') == '1':
+            print(f'{tbl}\tcheck\terror\tCorrupt')
+        else:
+            print(f'{tbl}\tcheck\tstatus\tOK')
     if name == 'mysql' and any('t_schema_migrations' in x for x in a):
         if os.environ.get('REPORT_FAIL') == '1': sys.exit(1)
         if os.environ.get('MISSING_CATEGORY') == '1' and any('FROM t_categories' in x for x in a): sys.exit(1)
@@ -176,6 +184,27 @@ class BackupTests(unittest.TestCase):
         self.backups.joinpath('cost-bad.sql.gz').write_bytes(b'not a gzip')
         self.assertNotEqual(self.run_script(VERIFY).returncode, 0)
         self.assertFalse(self.log.exists())
+
+    def path_without_mysqlcheck(self):
+        dirs = [d for d in self.env['PATH'].split(os.pathsep)
+                if d and not (Path(d) / 'mysqlcheck').exists()]
+        return os.pathsep.join(dirs)
+
+    def test_restore_falls_back_to_sql_check_table_when_mysqlcheck_is_missing(self):
+        self.seed('cost-example.sql.gz')
+        (self.bin / 'mysqlcheck').unlink()
+        result = self.run_script(VERIFY, PATH=self.path_without_mysqlcheck())
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = [json.loads(s) for s in self.log.read_text().splitlines()]
+        self.assertFalse(any(c[0] == 'mysqlcheck' for c in calls))
+        self.assertTrue(any(c[0] == 'mysql' and any('CHECK TABLE' in x for x in c) for c in calls))
+
+    def test_sql_check_table_failure_marks_verification_failed(self):
+        self.seed('cost-example.sql.gz')
+        (self.bin / 'mysqlcheck').unlink()
+        result = self.run_script(VERIFY, PATH=self.path_without_mysqlcheck(), CHECK_TABLE_FAIL='1')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('failed', (self.backups / 'verify.status').read_text())
 
 if __name__ == '__main__':
     unittest.main()
