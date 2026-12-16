@@ -144,15 +144,15 @@ verify_created=0
 
 # Stop periodic snapshots before any DDL changes. A failed migration leaves
 # them stopped with the API until an operator has inspected the database.
-compose stop backup backup-verify
+compose stop backup
 migration_started=1
 # Existing MySQL stays running: do not recreate it or apply unrelated database-image changes.
 compose --profile tools run --rm --no-deps -T migrate
 compose up -d --no-deps --wait --wait-timeout 120 api
 curl --fail --silent --show-error --max-time 10 http://127.0.0.1:8080/health >/dev/null
-# Recreate workers from this release so new bind-mounted scripts are applied.
-# Their health checks report initial backup/restore results asynchronously.
-compose up -d --no-deps backup backup-verify
+# Recreate backup worker from this release so new bind-mounted scripts are applied.
+# Its health check reports initial backup results asynchronously.
+compose up -d --no-deps backup
 printf 'COST_IMAGE_TAG=%s\n' "$COST_IMAGE_TAG" > "$release/image.env"
 python3 - "$root" "$release" <<'PY'
 import os, sys

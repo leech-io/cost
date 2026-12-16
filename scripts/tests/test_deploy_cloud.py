@@ -108,8 +108,9 @@ class DeploymentTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         calls = self.calls()
         migration = next(i for i, c in enumerate(calls) if 'migrate' in c)
-        starts = [i for i, c in enumerate(calls) if 'up' in c and 'backup' in c and 'backup-verify' in c]
-        self.assertEqual(len(starts), 1, 'deployment must apply the released backup workers')
+        starts = [i for i, c in enumerate(calls) if 'up' in c and 'backup' in c]
+        self.assertEqual(len(starts), 1, 'deployment must apply the released backup worker')
+        self.assertNotIn('backup-verify', calls[starts[0]])
         self.assertLess(migration, starts[0])
         backup_dir = self.root / 'releases' / RELEASE / 'deploy/backup'
         self.assertEqual(backup_dir.stat().st_mode & 0o777, 0o755)

@@ -103,36 +103,6 @@ services:
       start_period: 5m
       retries: 2
     logging: *logging
-  backup-verify:
-    image: ${MYSQL_IMAGE:-mysql:8.4}
-    restart: unless-stopped
-    entrypoint: [bash, /opt/cost-backup/verify.sh]
-    command: [loop]
-    # No path to the production database, Docker socket or external networks.
-    network_mode: none
-    read_only: true
-    tmpfs:
-      - /tmp:rw,noexec,nosuid,size=16m
-    security_opt: [no-new-privileges:true]
-    environment:
-      COST_ISOLATED_RESTORE: "yes"
-      COST_BACKUP_STATUS_DIR: /verify/status
-      COST_BACKUP_VERIFY_INTERVAL_SECONDS: ${COST_BACKUP_VERIFY_INTERVAL_SECONDS:-604800}
-      COST_BACKUP_RETRY_SECONDS: ${COST_BACKUP_VERIFY_RETRY_SECONDS:-3600}
-    volumes:
-      - backups:/backups:ro
-      - backup_verify:/verify
-      - ./backup:/opt/cost-backup:ro
-    depends_on:
-      backup:
-        condition: service_started
-    healthcheck:
-      test: [CMD, bash, /opt/cost-backup/verify.sh, health]
-      interval: 60s
-      timeout: 5s
-      start_period: 10m
-      retries: 2
-    logging: *logging
   https:
     image: ${CADDY_IMAGE:-caddy:2}
     profiles: [https]
@@ -152,7 +122,6 @@ services:
     logging: *logging
 volumes:
   backups:
-  backup_verify:
   mysql_data:
   caddy_data:
   caddy_config:
